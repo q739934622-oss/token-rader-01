@@ -83,5 +83,8 @@ writeFileSync(join(out, 'dossier.json'), buildDossier(out, { text_max_bytes: TEX
 
 process.stdout.write(
   `token radar: ${snapshot.protocols.length} protocols, ${snapshot.watchlist.length} on the watchlist, ${board.length} rows scored (${radar.early_size} early, ${radar.live_size} live set aside)\n` +
+    `token radar: model ${radar.model_version} fitted on ${radar.fit_n} live-token protocols; ` +
+    `LOO mean x${radar.validation.loo.mean_factor.toFixed(2)} median x${radar.validation.loo.median_factor.toFixed(2)} (baseline x${radar.validation.baseline_loo.mean_factor.toFixed(2)} / x${radar.validation.baseline_loo.median_factor.toFixed(2)}), ` +
+    `walk-forward ${radar.validation.walk_forward.map((w) => `${w.cutoff} x${w.mean_factor.toFixed(2)}`).join(', ')}\n` +
     `token radar: wrote ${join(out, 'board.json')}, ${join(out, 'data.js')}, ${join(out, 'dashboard')} (3 files), ${join(out, 'screenshots')} (${shots.length} images) and ${join(out, 'dossier.json')}\n`,
 );

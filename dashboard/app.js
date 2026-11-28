@@ -9,6 +9,14 @@
 
 // __PURE_MODEL_BEGIN__
 function chainOf(p) { return p.chains && p.chains.length > 0 ? p.chains[0] : 'its main chain'; }
+var L2_CHAINS = { 'Arbitrum': 1, 'Arbitrum Nova': 1, 'Optimism': 1, 'Base': 1, 'zkSync Era': 1, 'Linea': 1, 'Scroll': 1, 'Blast': 1, 'Mode': 1, 'Mantle': 1, 'Manta': 1, 'Starknet': 1, 'Polygon zkEVM': 1, 'Op_Bnb': 1, 'Boba': 1, 'Metis': 1, 'Fraxtal': 1, 'Ink': 1, 'Soneium': 1, 'Unichain': 1, 'World Chain': 1, 'Zora': 1, 'X Layer': 1, 'Zircuit': 1, 'Kroma': 1, 'Polygon': 1, 'Celo': 1, 'Gnosis': 1, 'Avalanche': 1, 'BSC': 1, 'BNB Chain': 1, 'Fantom': 1, 'Moonbeam': 1, 'Moonriver': 1 };
+var CHEAP_CHAINS = { 'Solana': 1, 'Sui': 1, 'Aptos': 1, 'Near': 1, 'Sei': 1, 'Injective': 1, 'TON': 1, 'Tron': 1, 'Binance': 1, 'Stellar': 1, 'Cardano': 1, 'Algorand': 1, 'Hedera': 1, 'Tezos': 1, 'Polkadot': 1, 'Kusama': 1, 'Cosmos': 1, 'Osmosis': 1, 'dYdX': 1, 'Berachain': 1, 'Sonic': 1, 'Hyperliquid L1': 1, 'Monad': 1, 'MegaETH': 1 };
+function gasFor(chain) {
+  if (chain === 'Ethereum') return '$8';
+  if (L2_CHAINS[chain]) return '$0.30';
+  if (CHEAP_CHAINS[chain]) return '$0.05';
+  return '$1';
+}
 function capitalFor(p) {
   if (p.tvl_usd >= 5e9) return 200;
   if (p.tvl_usd >= 1e9) return 120;
@@ -43,6 +51,27 @@ function actionFor(p, capital, chain) {
   if (c.indexOf('chain') >= 0) return 'Use $' + capital + ' on ' + chain + ' through ' + name + "'s own app and keep the position open.";
   return 'Deposit $' + capital + ' of USDC into ' + name + ' on ' + chain + ' and keep the position open.';
 }
+function actionNoun(p) {
+  var c = (p.category || '').toLowerCase();
+  if (c.indexOf('lend') >= 0 || c.indexOf('cdp') >= 0 || c.indexOf('collateral') >= 0 || c.indexOf('uncollateralized') >= 0) return 'a deposit or a borrow';
+  if (c.indexOf('dex') >= 0 || c.indexOf('yield') >= 0 || c.indexOf('leveraged farm') >= 0 || c.indexOf('liquidity manager') >= 0) return 'a swap or a liquidity add';
+  if (c.indexOf('curator') >= 0 || c.indexOf('allocator') >= 0 || c.indexOf('cede') >= 0) return 'a vault deposit';
+  if (c.indexOf('rwa') >= 0) return 'a mint or a hold';
+  if (c.indexOf('derivative') >= 0 || c.indexOf('perpetual') >= 0 || c.indexOf('basis trading') >= 0) return 'a small trade';
+  if (c.indexOf('prediction') >= 0) return 'a market position';
+  if (c.indexOf('stable') >= 0) return 'a mint or a transfer';
+  if (c.indexOf('restak') >= 0 || c.indexOf('staking') >= 0) return 'a stake or a restake';
+  if (c.indexOf('bridge') >= 0) return 'a bridge';
+  if (c.indexOf('insurance') >= 0) return 'a cover renewal';
+  if (c.indexOf('farm') >= 0) return 'a stake';
+  if (c.indexOf('index') >= 0) return 'a buy';
+  if (c.indexOf('payment') >= 0 || c.indexOf('card') >= 0) return 'a payment';
+  if (c.indexOf('governance') >= 0) return 'a vote';
+  if (c.indexOf('otc') >= 0) return 'a trade';
+  if (c.indexOf('btc') >= 0) return 'a deposit';
+  if (c.indexOf('chain') >= 0) return 'a transaction in the app';
+  return 'a deposit';
+}
 function stepText(step) {
   var s = step.text + ' Cost: ' + step.cost + '. Time: ' + step.time + '.';
   if (s.length > 600) s = s.slice(0, 596) + '...';
@@ -53,21 +82,29 @@ function farmSteps(p) {
   var chain = chainOf(p);
   var capital = capitalFor(p);
   var hold = holdDaysFor(p.age_days);
+  var gas = gasFor(chain);
   return [
-    { text: 'Open a fresh wallet that holds only the funds you plan to farm, and keep its seed phrase offline.', cost: 'under $3 of gas for the first transaction', time: '5 minutes' },
-    { text: actionFor(p, capital, chain), cost: '$' + capital + ' of capital and about $' + (capital >= 120 ? 8 : 4) + ' of gas', time: '15 minutes to set up' },
-    { text: 'Do one qualifying action each week, such as a deposit, a borrow, a swap or a vote.', cost: 'about $2 of gas a week', time: '10 minutes a week' },
+    { text: 'Open a fresh wallet that holds only the funds you plan to farm, and keep its seed phrase offline.', cost: 'about ' + gas + ' of gas for the first transaction on ' + chain, time: '5 minutes' },
+    { text: actionFor(p, capital, chain), cost: '$' + capital + ' of capital and about ' + gas + ' of gas', time: '15 minutes to set up' },
+    { text: 'Do one qualifying action each week, such as ' + actionNoun(p) + '.', cost: 'about ' + gas + ' of gas a week', time: '10 minutes a week' },
     { text: 'Hold the position for at least ' + hold + ' days so the activity lands in more than one snapshot.', cost: 'the $' + capital + ' stays in the position', time: hold + ' days' },
     { text: "Before you withdraw, open the protocol's own points or rewards page and claim only from the link it publishes.", cost: 'no fee to check, and never pay to claim', time: '10 minutes' },
     { text: 'Write the wallet, the dates and every transaction in a farm log so you can repeat the position or unwind it.', cost: 'nothing but the log', time: '5 minutes' }
   ].map(stepText);
 }
-function impliedOf(row, model) {
-  var growth = Math.min(model.growth_cap, Math.max(model.growth_floor, row.change_7d === null || row.change_7d === undefined ? 0 : row.change_7d));
-  var growthMult = 1 + (growth / 100) * model.growth_weight;
-  var age = row.age_days === null || row.age_days === undefined ? model.unknown_age_days : row.age_days;
-  var maturity = model.maturity_floor + (Math.min(Math.max(age, 0), model.maturity_days) / model.maturity_days) * model.maturity_range;
-  return Math.max(1, Math.round(row.tvl_usd * row.multiple * growthMult * maturity));
+function impliedOf(row, data) {
+  var b = data.coefficients;
+  var cm = data.category_log_med[row.category || 'Other'];
+  if (cm === undefined) cm = data.global_log_med;
+  var growth = Math.min(data.model.growth_cap, Math.max(data.model.growth_floor, row.change_7d === null || row.change_7d === undefined ? 0 : row.change_7d)) / 100;
+  var age = row.age_days === null || row.age_days === undefined ? data.med_age_days : row.age_days;
+  var x0 = Math.log10(row.tvl_usd), x1 = cm, x2 = growth, x3 = Math.log10(age + 1);
+  // Same summation order as lib/model.ts: b0 + ((((x0*b1) + x1*b2) + x2*b3) + x3*b4).
+  var s = x0 * b[1];
+  s = s + x1 * b[2];
+  s = s + x2 * b[3];
+  s = s + x3 * b[4];
+  return Math.max(1, Math.round(Math.pow(10, b[0] + s)));
 }
 // __PURE_MODEL_END__
 
@@ -191,7 +228,9 @@ function impliedOf(row, model) {
         el('div', { class: 'kpi' }, el('span', { text: 'Watchlist covered' }), el('b', null, DATA.watchlist_size + ' ', el('em', { text: '/ ' + DATA.watchlist_size }))),
         el('div', { class: 'kpi' }, el('span', { text: 'Pre-token rows scored' }), el('b', { text: String(DATA.board_size) })),
         el('div', { class: 'kpi' }, el('span', { text: 'Early rows beyond the watchlist' }), el('b', { text: String(DATA.early_size) })),
-        el('div', { class: 'kpi' }, el('span', { text: 'Live-token protocols set aside' }), el('b', { text: String(DATA.live_size) }))
+        el('div', { class: 'kpi' }, el('span', { text: 'Live-token protocols set aside' }), el('b', { text: String(DATA.live_size) })),
+        el('div', { class: 'kpi' }, el('span', { text: 'Typical error, leave-one-out' }), el('b', null, 'x' + DATA.validation.loo.median_factor.toFixed(1), el('em', { text: ' median' }))),
+        el('div', { class: 'kpi' }, el('span', { text: 'Live protocols the model learned from' }), el('b', { text: String(DATA.fit_n) }))
       )
     );
   }
@@ -281,7 +320,7 @@ function impliedOf(row, model) {
             sortHeader('tvl', 'TVL'),
             sortHeader('growth', '7d'),
             sortHeader('age', 'Age'),
-            sortHeader('multiple', 'Multiple'),
+            sortHeader('multiple', 'Implied ×'),
             sortHeader('implied', 'Implied value'),
             el('th', { scope: 'col', text: 'Why' }),
             el('th', { scope: 'col', text: 'Token' })
@@ -317,30 +356,45 @@ function impliedOf(row, model) {
 
   function methodPanel() {
     var m = DATA.model;
-    return el('section', { class: 'panel model method' },
-      el('h2', null, 'Method ', el('span', { text: 'MODEL ' + DATA.model_version })),
-      el('div', { class: 'formula' },
-        'implied = TVL × category multiple × growth multiplier × maturity multiplier'
-      ),
-      el('p', { text: 'The category multiple is the market speaking: the median market-cap-to-TVL ratio of the live-token protocols in that category, shrunk toward the market-wide median of ' + fmtMult(DATA.global_multiple) + ' when the category has few live comparables. A category with fewer than ' + m.min_comps + ' live protocols uses the market-wide median outright. Growth is the seven-day TVL change, clamped to ' + m.growth_floor + '%…+' + m.growth_cap + '%; maturity rises from ' + m.maturity_floor + ' to ' + (m.maturity_floor + m.maturity_range) + ' over ' + Math.round(m.maturity_days / 365) + ' years with no token.' })
-    );
-  }
-
-  function modelPanel() {
-    var m = DATA.model;
+    var v = DATA.validation;
+    var b = DATA.coefficients;
+    var wfRows = v.walk_forward.map(function (w) {
+      var base = null;
+      v.baseline_walk_forward.forEach(function (x) { if (x.cutoff === w.cutoff) base = x; });
+      return el('div', { class: 'val-row' },
+        el('span', { text: 'Listed after ' + w.cutoff }),
+        el('b', { class: 'num', text: 'x' + w.mean_factor.toFixed(2) + ' mean · x' + w.median_factor.toFixed(2) + ' median' }),
+        el('span', { class: 'sub', text: 'n=' + w.n + (base ? ' · old model x' + base.mean_factor.toFixed(2) : '') })
+      );
+    });
     var mults = (DATA.multiples || []).map(function (x) {
       return el('div', { class: 'mult' },
         el('span', { text: x.category }),
         el('b', null, fmtMult(x.multiple), x.from_market ? el('i', { text: ' market' }) : el('i', { text: ' · ' + x.live_comps + ' live' }))
       );
     });
-    return el('section', { class: 'panel model' },
-      el('h2', null, 'How implied value is computed ', el('span', { text: 'MODEL ' + DATA.model_version })),
+    return el('section', { class: 'panel model method' },
+      el('h2', null, 'Method & validation ', el('span', { text: 'MODEL ' + DATA.model_version })),
       el('div', { class: 'formula' },
-        'implied = round( tvl_usd x category multiple x (1 + clamp(change_7d, ' + m.growth_floor + ', ' + m.growth_cap + ') / 100 x ' + m.growth_weight + ') x (' + m.maturity_floor + ' + min(age_days, ' + m.maturity_days + ') / ' + m.maturity_days + ' x ' + m.maturity_range + ') )'
+        'log10(implied) = ' + b[0].toFixed(2) + ' + ' + b[1].toFixed(2) + ' x log10(TVL) + ' + b[2].toFixed(2) + ' x category log-median + ' + b[3].toFixed(2) + ' x growth + ' + b[4].toFixed(2) + ' x log10(age + 1)'
       ),
-      el('p', { text: 'The category multiple is the market speaking, not a hand-picked number: the median market-cap-to-TVL ratio of the live-token protocols in that category, shrunk toward the market-wide median of ' + fmtMult(DATA.global_multiple) + ' when the category has few live comparables. A category with fewer than ' + m.min_comps + ' live protocols uses the market-wide median outright, so one outlier cannot set a whole category\u2019s price. Multiples are clamped to ' + fmtMult(m.multiple_min) + '–' + fmtMult(m.multiple_max) + '.' }),
-      el('p', { text: 'TVL and seven-day growth come from the snapshot. Age is the time since the protocol was first listed, the best record of how long it has run with no token; an unlisted age uses ' + m.unknown_age_days + ' days. No protocol name is special-cased: the same function scores every row.' }),
+      el('p', { text: 'A ridge regression fitted on the ' + v.fit_n + ' live-token protocols in this snapshot that are not wrapped, staked, bridged or exchange products — the market has already priced their tokens, so their market caps are the ground truth. The category term is the median log10(market cap / TVL) of the live protocols in that category, shrunk toward the market-wide median of ' + fmtMult(DATA.global_multiple) + ' when the category has few live comparables. Growth is the seven-day TVL change, clamped to ' + m.growth_floor + '%…+' + m.growth_cap + '%; age is the days since first listing, and a protocol with no listing date uses the fit set\u2019s median age of ' + DATA.med_age_days + ' days. No protocol name is special-cased: the same fitted coefficients score every row.' }),
+      el('p', { text: 'What the fit says: market cap grows slower than TVL (a 10x bigger TVL is worth about ' + (Math.pow(10, b[1])).toFixed(1) + 'x the value, not 10x), the category multiple carries the most weight after size, and seven-day growth and age barely move the value once size and category are in — the snapshot gives them almost no signal, so they enter with small weights rather than the large ones a hand-tuned model would guess.' }),
+      el('div', { class: 'val' },
+        el('h3', { text: 'How wrong is it, on protocols the model never saw?' }),
+        el('div', { class: 'val-row' },
+          el('span', { text: 'Leave-one-out, ' + v.loo.n + ' live protocols' }),
+          el('b', { class: 'num', text: 'x' + v.loo.mean_factor.toFixed(2) + ' mean · x' + v.loo.median_factor.toFixed(2) + ' median' }),
+          el('span', { class: 'sub', text: Math.round(v.loo.within_2x * 100) + '% within x2 · ' + Math.round(v.loo.within_3x * 100) + '% within x3 · rank correlation ' + (v.loo.spearman === null ? 'n/a' : v.loo.spearman.toFixed(2)) })
+        ),
+        el('div', { class: 'val-row' },
+          el('span', { text: 'Same test, the old hand-tuned model' }),
+          el('b', { class: 'num', text: 'x' + v.baseline_loo.mean_factor.toFixed(2) + ' mean · x' + v.baseline_loo.median_factor.toFixed(2) + ' median' }),
+          el('span', { class: 'sub', text: 'same ' + v.baseline_loo.n + ' protocols, same ground truth' })
+        ),
+        wfRows
+      ),
+      el('p', { text: 'Walk-forward reads the same way: the model is fitted only on protocols listed before the date and tested on those listed after it, so a later listing cannot leak into its own prediction. Error is a multiple of the true market cap: x2 means the prediction was twice or half the real value. Live-token market caps are noisy — even the best fit here is typically off by a factor of three or four — so read the ranking as an ordering by expected value, not a price.' }),
       el('div', { class: 'mult-grid' }, mults)
     );
   }
@@ -363,8 +417,12 @@ function impliedOf(row, model) {
     writeHash();
     dialog.textContent = '';
     var steps = farmSteps(row);
-    var recomputed = impliedOf(row, DATA.model);
+    var recomputed = impliedOf(row, DATA);
     var match = recomputed === row.implied_value_usd;
+    var b = DATA.coefficients;
+    var logTvl = Math.log10(row.tvl_usd);
+    var growthFrac = row.growth_pct / 100;
+    var term = function (coef, x) { return coef.toFixed(2) + ' × ' + x.toFixed(2) + ' = ' + (coef * x).toFixed(2); };
     dialog.appendChild(el('div', { class: 'detail-head' },
       el('div', null,
         el('span', { class: 'brand-name', text: 'Rank ' + row.rank + ' of ' + DATA.board_size }),
@@ -376,12 +434,12 @@ function impliedOf(row, model) {
     dialog.appendChild(el('section', { class: 'detail-section' },
       el('h3', { text: 'Implied value' }),
       el('div', { class: 'equation' },
-        el('div', null, el('span', { text: 'TVL' }), el('b', { class: 'num', text: fmtUsd(row.tvl_usd) })),
-        el('div', null, el('span', { text: 'Category multiple' }), el('b', { class: 'num', text: fmtMult(row.multiple) + ' (' + row.multiple_comps + (row.multiple_comps === 1 ? ' live comp)' : ' live comps)') })),
-        el('div', null, el('span', { text: 'Seven-day growth' }), el('b', { class: 'num', text: fmtPct(row.change_7d) })),
-        el('div', null, el('span', { text: 'Growth multiplier' }), el('b', { class: 'num', text: String(row.growth_multiplier) })),
-        el('div', null, el('span', { text: 'Age with no token' }), el('b', { class: 'num', text: fmtAge(row.age_days) })),
-        el('div', null, el('span', { text: 'Maturity multiplier' }), el('b', { class: 'num', text: String(row.maturity_multiplier) })),
+        el('div', null, el('span', { text: 'TVL, log10 (' + fmtUsd(row.tvl_usd) + ')' }), el('b', { class: 'num', text: term(b[1], logTvl) })),
+        el('div', null, el('span', { text: 'Category log-median (' + row.cat_comps + (row.cat_comps === 1 ? ' live comp)' : ' live comps)') }), el('b', { class: 'num', text: term(b[2], row.cat_log_med) })),
+        el('div', null, el('span', { text: 'Seven-day growth (' + fmtPct(row.change_7d) + ')' }), el('b', { class: 'num', text: term(b[3], growthFrac) })),
+        el('div', null, el('span', { text: 'Age with no token, log10 (' + fmtAge(row.age_days) + ')' }), el('b', { class: 'num', text: term(b[4], row.log_age) })),
+        el('div', null, el('span', { text: 'Intercept' }), el('b', { class: 'num', text: b[0].toFixed(2) })),
+        el('div', null, el('span', { text: 'log10 implied' }), el('b', { class: 'num', text: row.log_pred.toFixed(2) })),
         el('div', { class: 'total' }, el('span', { text: 'Implied value' }), el('b', { class: 'num', text: fmtUsd(row.implied_value_usd) }))
       ),
       el('p', { class: match ? 'match' : 'mismatch', text: 'Model ' + DATA.model_version + ': the page recomputes this row as ' + fmtUsd(recomputed) + (match ? ', the same number board.json carries.' : ', which differs from the board: the data would be stale.') + ' This is an estimate, not a price.' })
@@ -408,10 +466,9 @@ function impliedOf(row, model) {
     shell.appendChild(header());
     shell.appendChild(hero());
     shell.appendChild(controls());
-    if (state.tab === 'pre-token') shell.appendChild(methodPanel());
     shell.appendChild(state.tab === 'pre-token' ? boardTable() : liveTable());
-    if (state.tab === 'pre-token') shell.appendChild(modelPanel());
-    shell.appendChild(notePanel());
+    if (state.tab === 'pre-token') shell.appendChild(methodPanel());
+    if (state.tab === 'pre-token') shell.appendChild(notePanel());
     app.appendChild(shell);
     app.setAttribute('aria-busy', 'false');
     if (!dialog.isConnected) app.appendChild(dialog);
