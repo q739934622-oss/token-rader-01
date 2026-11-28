@@ -151,6 +151,7 @@ export interface RadarRow {
   multiple_comps: number;
   growth_multiplier: number;
   maturity_multiplier: number;
+  rationale: string;
 }
 
 /** Everything the dashboard needs: the board, the live set, and the model it runs. */
@@ -461,6 +462,20 @@ export function liveRows(snapshot: Snapshot): LiveRow[] {
     }));
 }
 
+/**
+ * One row's reason in a line: the category multiple, the seven-day move and the age the model
+ * actually used — the clamped growth, not the raw snapshot figure. The category's spaces are
+ * non-breaking so the line wraps only at the separators. Dashboard data only: board.json
+ * carries no rationale, its row shape is the gate's.
+ */
+export function rationaleFor(row: BoardRow): string {
+  const category = (row.category ?? 'Other').replace(/ /g, ' ');
+  const multiple = `×${row.model.multiple.toFixed(2)}`;
+  const growth = row.change_7d === null ? 'n/a' : `${row.model.growth_pct >= 0 ? '+' : ''}${row.model.growth_pct.toFixed(1)}%`;
+  const age = row.age_days === null ? 'unknown' : row.age_days >= 365 ? `${(row.age_days / 365).toFixed(1)}y` : `${Math.max(0, Math.round(row.age_days))}d`;
+  return `${category} ${multiple} · TVL ${growth} · ${age}`;
+}
+
 /** A board row's compact form for data.js, with the farm plan generated in the page. */
 export function radarRow(row: BoardRow): RadarRow {
   return {
@@ -479,6 +494,7 @@ export function radarRow(row: BoardRow): RadarRow {
     multiple_comps: row.model.multiple_comps,
     growth_multiplier: row.model.growth_multiplier,
     maturity_multiplier: row.model.maturity_multiplier,
+    rationale: rationaleFor(row),
   };
 }
 

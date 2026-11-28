@@ -266,6 +266,7 @@ function impliedOf(row, model) {
           el('div', { class: 'bar', 'aria-hidden': 'true' }, el('i', { style: 'width:' + Math.max(3, Math.round((r.implied_value_usd / max) * 100)) + '%' })),
           el('span', { class: 'num', text: fmtUsd(r.implied_value_usd) })
         )),
+        el('td', { class: 'why', text: r.rationale || '' }),
         el('td', null, el('span', { class: 'dot', text: 'no token' }))
       );
       tbody.appendChild(tr);
@@ -282,6 +283,7 @@ function impliedOf(row, model) {
             sortHeader('age', 'Age'),
             sortHeader('multiple', 'Multiple'),
             sortHeader('implied', 'Implied value'),
+            el('th', { scope: 'col', text: 'Why' }),
             el('th', { scope: 'col', text: 'Token' })
           )),
           tbody
@@ -310,6 +312,17 @@ function impliedOf(row, model) {
           tbody
         )
       )
+    );
+  }
+
+  function methodPanel() {
+    var m = DATA.model;
+    return el('section', { class: 'panel model method' },
+      el('h2', null, 'Method ', el('span', { text: 'MODEL ' + DATA.model_version })),
+      el('div', { class: 'formula' },
+        'implied = TVL × category multiple × growth multiplier × maturity multiplier'
+      ),
+      el('p', { text: 'The category multiple is the market speaking: the median market-cap-to-TVL ratio of the live-token protocols in that category, shrunk toward the market-wide median of ' + fmtMult(DATA.global_multiple) + ' when the category has few live comparables. A category with fewer than ' + m.min_comps + ' live protocols uses the market-wide median outright. Growth is the seven-day TVL change, clamped to ' + m.growth_floor + '%…+' + m.growth_cap + '%; maturity rises from ' + m.maturity_floor + ' to ' + (m.maturity_floor + m.maturity_range) + ' over ' + Math.round(m.maturity_days / 365) + ' years with no token.' })
     );
   }
 
@@ -395,6 +408,7 @@ function impliedOf(row, model) {
     shell.appendChild(header());
     shell.appendChild(hero());
     shell.appendChild(controls());
+    if (state.tab === 'pre-token') shell.appendChild(methodPanel());
     shell.appendChild(state.tab === 'pre-token' ? boardTable() : liveTable());
     if (state.tab === 'pre-token') shell.appendChild(modelPanel());
     shell.appendChild(notePanel());
