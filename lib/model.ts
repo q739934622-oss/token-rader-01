@@ -10,14 +10,17 @@
 // versioned products (92 of them): for each one the market has already priced a token, so its
 // market cap is ground truth. The model is ridge regression on log10(market cap):
 //
-//   log10(mcap) = b0 + b1*log10(TVL) + b2*categoryLogMed + b3*growth + b4*log10(age+1)
+//   log10(mcap) = b0 + b1*log10(TVL) + b2*categoryLogMed + b3*growth + b4*log10(age+1) + b5*log1p(chains)
 //
 //   categoryLogMed  the category's median log10(mcap/TVL) among the fit set's live protocols,
-//                   shrunk toward the market-wide median by a prior of 5, so a category with
+//                   shrunk toward the market-wide median by a prior of 8, so a category with
 //                   one live protocol cannot set its own price.
 //   growth          the seven-day TVL change, clamped to [-60, +120] per cent, as a fraction.
 //   age             days since first listing; a protocol with no listing date uses the fit
 //                   set's median age.
+//   chains          log1p of the number of chains the protocol runs on: a protocol spread
+//                   across many chains prices slightly lower per unit of TVL, once size and
+//                   category are in — the fit set says so, and leaving it out costs accuracy.
 //
 // The ridge penalty (lambda 10, no penalty on the intercept) is the model's one judgement call:
 // the live market's capitalisations are noisy, and an unpenalised fit chases the outliers. The
@@ -63,7 +66,7 @@ export interface ModelConstants {
 
 export const MODEL: ModelConstants = {
   ridge_lambda: 10,
-  shrink_prior: 5,
+  shrink_prior: 8,
   growth_floor: -60,
   growth_cap: 120,
   min_comps: 3,
@@ -72,7 +75,7 @@ export const MODEL: ModelConstants = {
 };
 
 /** The model's version label: the dashboard names it. */
-export const MODEL_VERSION = 'radar-3';
+export const MODEL_VERSION = 'radar-4';
 
 /** How many live-token protocols the Live token view carries, by market cap. */
 export const LIVE_ROWS = 24;
@@ -337,7 +340,7 @@ export function marketMultiples(snapshot: Snapshot, model: ModelConstants = MODE
   return { global: clamp(ratioGlobal), globalLogMed: global, byCategory: out };
 }
 
-/** The model's four features for one protocol, in coefficient order. */
+/** The model's five features for one protocol, in coefficient order. */
 export function features(
   p: SnapshotProtocol,
   asOf: string,
@@ -353,7 +356,7 @@ export function features(
   const catComps = entry === undefined ? 0 : entry.n;
   const logAge = Math.log10((age ?? medAge) + 1);
   return {
-    x: [Math.log10(p.tvl_usd), catLogMed, growthPct / 100, logAge],
+    x: [Math.log10(p.tvl_usd), catLogMed, growthPct / 100, logAge, Math.log1p(p.chains.length)],
     growthPct,
     age,
     catLogMed,
@@ -579,7 +582,7 @@ export function fitModel(snapshot: Snapshot, model: ModelConstants = MODEL): Fit
   };
 }
 
-/** The four features and the implied value one protocol gets under the fitted model. */
+/** The five features and the implied value one protocol gets under the fitted model. */
 export function impliedValue(
   protocol: SnapshotProtocol,
   asOf: string,

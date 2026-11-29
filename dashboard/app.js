@@ -98,12 +98,13 @@ function impliedOf(row, data) {
   if (cm === undefined) cm = data.global_log_med;
   var growth = Math.min(data.model.growth_cap, Math.max(data.model.growth_floor, row.change_7d === null || row.change_7d === undefined ? 0 : row.change_7d)) / 100;
   var age = row.age_days === null || row.age_days === undefined ? data.med_age_days : row.age_days;
-  var x0 = Math.log10(row.tvl_usd), x1 = cm, x2 = growth, x3 = Math.log10(age + 1);
-  // Same summation order as lib/model.ts: b0 + ((((x0*b1) + x1*b2) + x2*b3) + x3*b4).
+  var x0 = Math.log10(row.tvl_usd), x1 = cm, x2 = growth, x3 = Math.log10(age + 1), x4 = Math.log1p((row.chains || []).length);
+  // Same summation order as lib/model.ts: b0 + (((((x0*b1) + x1*b2) + x2*b3) + x3*b4) + x4*b5).
   var s = x0 * b[1];
   s = s + x1 * b[2];
   s = s + x2 * b[3];
   s = s + x3 * b[4];
+  s = s + x4 * b[5];
   return Math.max(1, Math.round(Math.pow(10, b[0] + s)));
 }
 // __PURE_MODEL_END__
@@ -376,9 +377,9 @@ function impliedOf(row, data) {
     return el('section', { class: 'panel model method' },
       el('h2', null, 'Method & validation ', el('span', { text: 'MODEL ' + DATA.model_version })),
       el('div', { class: 'formula' },
-        'log10(implied) = ' + b[0].toFixed(2) + ' + ' + b[1].toFixed(2) + ' x log10(TVL) + ' + b[2].toFixed(2) + ' x category log-median + ' + b[3].toFixed(2) + ' x growth + ' + b[4].toFixed(2) + ' x log10(age + 1)'
+        'log10(implied) = ' + b[0].toFixed(2) + ' + ' + b[1].toFixed(2) + ' x log10(TVL) + ' + b[2].toFixed(2) + ' x category log-median + ' + b[3].toFixed(2) + ' x growth + ' + b[4].toFixed(2) + ' x log10(age + 1) + ' + b[5].toFixed(2) + ' x log1p(chains)'
       ),
-      el('p', { text: 'A ridge regression fitted on the ' + v.fit_n + ' live-token protocols in this snapshot that are not wrapped, staked, bridged or exchange products — the market has already priced their tokens, so their market caps are the ground truth. The category term is the median log10(market cap / TVL) of the live protocols in that category, shrunk toward the market-wide median of ' + fmtMult(DATA.global_multiple) + ' when the category has few live comparables. Growth is the seven-day TVL change, clamped to ' + m.growth_floor + '%…+' + m.growth_cap + '%; age is the days since first listing, and a protocol with no listing date uses the fit set\u2019s median age of ' + DATA.med_age_days + ' days. No protocol name is special-cased: the same fitted coefficients score every row.' }),
+      el('p', { text: 'A ridge regression fitted on the ' + v.fit_n + ' live-token protocols in this snapshot that are not wrapped, staked, bridged or exchange products — the market has already priced their tokens, so their market caps are the ground truth. The category term is the median log10(market cap / TVL) of the live protocols in that category, shrunk toward the market-wide median of ' + fmtMult(DATA.global_multiple) + ' when the category has few live comparables. Growth is the seven-day TVL change, clamped to ' + m.growth_floor + '%…+' + m.growth_cap + '%; age is the days since first listing, and a protocol with no listing date uses the fit set\u2019s median age of ' + DATA.med_age_days + ' days; chains is log1p of the number of chains the protocol runs on. No protocol name is special-cased: the same fitted coefficients score every row.' }),
       el('p', { text: 'What the fit says: market cap grows slower than TVL (a 10x bigger TVL is worth about ' + (Math.pow(10, b[1])).toFixed(1) + 'x the value, not 10x), the category multiple carries the most weight after size, and seven-day growth and age barely move the value once size and category are in — the snapshot gives them almost no signal, so they enter with small weights rather than the large ones a hand-tuned model would guess.' }),
       el('div', { class: 'val' },
         el('h3', { text: 'How wrong is it, on protocols the model never saw?' }),
@@ -438,6 +439,7 @@ function impliedOf(row, data) {
         el('div', null, el('span', { text: 'Category log-median (' + row.cat_comps + (row.cat_comps === 1 ? ' live comp)' : ' live comps)') }), el('b', { class: 'num', text: term(b[2], row.cat_log_med) })),
         el('div', null, el('span', { text: 'Seven-day growth (' + fmtPct(row.change_7d) + ')' }), el('b', { class: 'num', text: term(b[3], growthFrac) })),
         el('div', null, el('span', { text: 'Age with no token, log10 (' + fmtAge(row.age_days) + ')' }), el('b', { class: 'num', text: term(b[4], row.log_age) })),
+        el('div', null, el('span', { text: 'Chains, log1p (' + (row.chains ? row.chains.length : 0) + ' chain' + ((row.chains ? row.chains.length : 0) === 1 ? '' : 's') + ')' }), el('b', { class: 'num', text: term(b[5], Math.log1p(row.chains ? row.chains.length : 0)) })),
         el('div', null, el('span', { text: 'Intercept' }), el('b', { class: 'num', text: b[0].toFixed(2) })),
         el('div', null, el('span', { text: 'log10 implied' }), el('b', { class: 'num', text: row.log_pred.toFixed(2) })),
         el('div', { class: 'total' }, el('span', { text: 'Implied value' }), el('b', { class: 'num', text: fmtUsd(row.implied_value_usd) }))
